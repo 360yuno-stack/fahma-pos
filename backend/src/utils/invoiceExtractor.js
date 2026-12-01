@@ -3,7 +3,18 @@ const fs = require('fs');
 const path = require('path');
 const Settings = require('../models/Settings');
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-flash-latest'
+];
+
+let cachedWorkingModel = null;
+let cachedModelTime = 0;
+const MODEL_CACHE_MS = 5 * 60 * 1000;
 
 const MIME_BY_EXT = {
   '.pdf': 'application/pdf',
@@ -56,6 +67,23 @@ function round2(value) {
   return Math.round(num * 100) / 100;
 }
 
+function cleanText(val) {
+  return String(val || '')
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeInvoiceDate(rawDate) {
+  const s = cleanText(rawDate);
+  const dmy = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if (dmy) {
+    const [, d, m, y] = dmy;
+    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  }
+  return s;
+}
+
 function normalizeEntry(raw) {
   const taxBase = round2(raw?.taxBase);
   const vatRate = round2(raw?.vatRate);
@@ -71,11 +99,11 @@ function normalizeEntry(raw) {
   }
 
   return {
-    invoiceNumber: String(raw?.invoiceNumber || '').trim(),
-    invoiceDate: String(raw?.invoiceDate || '').trim(),
-    supplierName: String(raw?.supplierName || '').trim(),
-    supplierNif: String(raw?.supplierNif || '').trim().toUpperCase(),
-    concept: String(raw?.concept || '').trim(),
+    invoiceNumber: cleanText(raw?.invoiceNumber),
+    invoiceDate: normalizeInvoiceDate(raw?.invoiceDate),
+    supplierName: cleanText(raw?.supplierName),
+    supplierNif: cleanText(raw?.supplierNif).toUpperCase(),
+    concept: cleanText(raw?.concept),
     taxBase,
     vatRate,
     vatAmount,
@@ -172,11 +200,44 @@ async function extractInvoicesFromBuffer({ buffer, filename, mimeType, apiKey })
     }
   };
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const response = await axios.post(url, payload, {
-    headers: { 'Content-Type': 'application/json' },
-    timeout: 90000
-  });
+  const candidates = [];
+  if (cachedWorkingModel && Date.now() - cachedModelTime < MODEL_CACHE_MS) {
+    candidates.push(cachedWorkingModel);
+  }
+  for (const m of GEMINI_MODELS) {
+    if (!candidates.includes(m)) candidates.push(m);
+  }
+
+  let response = null;
+  let lastError = null;
+
+  for (const model of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    try {
+      response = await axios.post(url, payload, {
+        headers: { 'Content-Type': 'application/json' },
+        timeout: 90000
+      });
+      cachedWorkingModel = model;
+      cachedModelTime = Date.now();
+      break;
+    } catch (err) {
+      lastError = err;
+      const status = err.response?.status;
+      if (cachedWorkingModel === model) {
+        cachedWorkingModel = null;
+      }
+      // Reintentar con el siguiente modelo disponible si está saturado (503/429) o no encontrado (404)
+      if ([404, 429, 500, 503].includes(status)) {
+        continue;
+      }
+      throw new Error(err.response?.data?.error?.message || err.message);
+    }
+  }
+
+  if (!response) {
+    throw new Error(lastError?.response?.data?.error?.message || lastError?.message || 'Todos los modelos de Gemini están ocupados en este momento.');
+  }
 
   const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) {
