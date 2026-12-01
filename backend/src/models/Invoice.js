@@ -23,6 +23,11 @@ const invoiceSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  section: {
+    type: String,
+    default: 'asesoria',
+    index: true
+  },
   mimeType: {
     type: String,
     default: ''

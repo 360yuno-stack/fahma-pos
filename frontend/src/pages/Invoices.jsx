@@ -3,7 +3,11 @@ import { invoicesAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import './Invoices.css';
 
-export default function Invoices() {
+export default function Invoices({
+  section = 'asesoria',
+  title = 'Asesoría Contable',
+  subtitle = 'Sube y gestiona las facturas y documentación para tu gestor por trimestre.'
+}) {
   const { addToast } = useToast();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,7 +29,7 @@ export default function Invoices() {
   const fetchInvoices = async () => {
     try {
       setLoading(true);
-      const res = await invoicesAPI.getAll({ year: selectedYear, quarter: selectedQuarter });
+      const res = await invoicesAPI.getAll({ year: selectedYear, quarter: selectedQuarter, section });
       setInvoices(res.data?.data || []);
     } catch (err) {
       addToast(err.response?.data?.message || 'Error al cargar las facturas', 'error');
@@ -35,8 +39,13 @@ export default function Invoices() {
   };
 
   useEffect(() => {
+    setFiles([]);
+    setNotes('');
+  }, [section]);
+
+  useEffect(() => {
     fetchInvoices();
-  }, [selectedYear, selectedQuarter]);
+  }, [selectedYear, selectedQuarter, section]);
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -58,6 +67,7 @@ export default function Invoices() {
     formData.append('quarter', selectedQuarter);
     formData.append('year', selectedYear);
     formData.append('notes', notes);
+    formData.append('section', section);
 
     setUploading(true);
     try {
@@ -105,8 +115,8 @@ export default function Invoices() {
     <div className="invoices-page">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Asesoría Contable</h1>
-          <p className="page-subtitle">Sube y gestiona las facturas y documentación para tu gestor por trimestre.</p>
+          <h1 className="page-title">{title}</h1>
+          <p className="page-subtitle">{subtitle}</p>
         </div>
       </div>
 

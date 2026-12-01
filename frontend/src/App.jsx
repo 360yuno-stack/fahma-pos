@@ -74,7 +74,18 @@ function App() {
         <Route path="/asistencia" element={<Attendance />} />
         <Route path="/impresoras" element={<Printers />} />
         <Route path="/verifactu" element={<VerifactuConfig />} />
-        <Route path="/asesoria" element={<Invoices />} />
+        <Route path="/asesoria" element={<Invoices key="asesoria" />} />
+        <Route
+          path="/francesca"
+          element={
+            <Invoices
+              key="francesca"
+              section="francesca"
+              title="FRANCESCA"
+              subtitle="Sube y gestiona las facturas y documentación de FRANCESCA por trimestre."
+            />
+          }
+        />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
       <Route path="/menu-preview" element={<MenuPreview />} />

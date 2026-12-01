@@ -49,6 +49,7 @@ export default function Sidebar({ collapsed, onToggle }) {
     { to: '/cierre-caja', icon: 'mdi-cash-lock', label: 'Cierre de Caja' },
     { to: '/gastos', icon: 'mdi-cash-minus', label: 'Gastos' },
     { to: '/asesoria', icon: 'mdi-file-cabinet', label: 'Asesoría (Facturas)' },
+    { to: '/francesca', icon: 'mdi-folder-account', label: 'FRANCESCA' },
   ];
 
   const configItems = [

@@ -33,13 +33,26 @@ const upload = multer({
   }
 });
 
-// GET /api/invoices - Listar facturas filtradas por año y trimestre
+// GET /api/invoices - Listar facturas filtradas por año, trimestre y sección
 router.get('/', async (req, res) => {
   try {
-    const { year, quarter } = req.query;
+    const { year, quarter, section } = req.query;
     const filter = {};
     if (year) filter.year = parseInt(year);
     if (quarter) filter.quarter = parseInt(quarter);
+
+    const targetSection = (section || 'asesoria').trim().toLowerCase();
+    if (targetSection === 'asesoria') {
+      // Incluir documentos antiguos que no tienen campo section definido
+      filter.$or = [
+        { section: 'asesoria' },
+        { section: { $exists: false } },
+        { section: '' },
+        { section: null }
+      ];
+    } else {
+      filter.section = targetSection;
+    }
 
     const invoices = await Invoice.find(filter)
       .populate('uploadedBy', 'firstName lastName username')
@@ -62,10 +75,11 @@ router.post('/', upload.any(), async (req, res) => {
       return res.status(400).json({ success: false, message: 'No se ha subido ningún archivo' });
     }
 
-    const { quarter, year, notes } = req.body;
+    const { quarter, year, notes, section } = req.body;
     if (!quarter || !year) {
       return res.status(400).json({ success: false, message: 'Año y trimestre son obligatorios' });
     }
+    const targetSection = (section || 'asesoria').trim().toLowerCase();
 
     const savedInvoices = [];
     for (const fileItem of uploadedFiles) {
@@ -87,6 +101,7 @@ router.post('/', upload.any(), async (req, res) => {
         quarter: parseInt(quarter),
         year: parseInt(year),
         notes: notes || '',
+        section: targetSection,
         uploadedBy: req.user ? req.user.id : null
       });
       const saved = await invoice.save();
