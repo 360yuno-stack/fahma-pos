@@ -32,6 +32,10 @@ const invoiceSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  fileSize: {
+    type: Number,
+    default: 0
+  },
   fileData: {
     type: String,
     default: ''
@@ -43,5 +47,8 @@ const invoiceSchema = new mongoose.Schema({
 }, {
   timestamps: true
 });
+
+invoiceSchema.index({ createdAt: -1 });
+invoiceSchema.index({ section: 1, year: 1, quarter: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Invoice', invoiceSchema);

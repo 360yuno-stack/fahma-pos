@@ -16,6 +16,7 @@ export default function Invoices({
   const [selectedQuarter, setSelectedQuarter] = useState(Math.floor((new Date().getMonth() + 3) / 3));
   const [notes, setNotes] = useState('');
   const [files, setFiles] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const fileInputRef = useRef(null);
 
   // Generar años desde 2024 hasta 2030
@@ -42,6 +43,7 @@ export default function Invoices({
   useEffect(() => {
     setFiles([]);
     setNotes('');
+    setSearchQuery('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   }, [section]);
 
@@ -112,6 +114,122 @@ export default function Invoices({
     if (['xls', 'xlsx', 'csv'].includes(ext)) return 'mdi-file-excel-box text-success';
     if (['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'].includes(ext)) return 'mdi-file-image-outline text-warning';
     return 'mdi-file-document-outline text-primary';
+  };
+
+  const getFileExt = (filename) => {
+    const parts = (filename || '').split('.');
+    return parts.length > 1 ? parts.pop().toUpperCase() : 'ARCHIVO';
+  };
+
+  const filteredInvoices = invoices.filter((inv) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (inv.filename || '').toLowerCase().includes(q) ||
+      (inv.notes || '').toLowerCase().includes(q)
+    );
+  });
+
+  const handleExportCSV = () => {
+    if (filteredInvoices.length === 0) {
+      addToast('No hay facturas para exportar en este trimestre', 'warning');
+      return;
+    }
+
+    let csvContent = '\uFEFF'; // BOM UTF-8 para Excel en español
+    csvContent += `N;Seccion;Ano;Trimestre;Documento;Formato;Notas;Subido Por;Fecha de Subida;Enlace\n`;
+
+    filteredInvoices.forEach((inv, idx) => {
+      const uploader = inv.uploadedBy
+        ? `${inv.uploadedBy.firstName || ''} ${inv.uploadedBy.lastName || ''}`.trim() || inv.uploadedBy.username || ''
+        : '';
+      const dateStr = inv.createdAt
+        ? `${new Date(inv.createdAt).toLocaleDateString('es-ES')} ${new Date(inv.createdAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`
+        : '';
+      const esc = (val) => `"${String(val || '').replace(/"/g, '""').replace(/[\r\n]+/g, ' ')}"`;
+      csvContent += [
+        idx + 1,
+        esc(title),
+        inv.year || selectedYear,
+        `T${inv.quarter || selectedQuarter}`,
+        esc(inv.filename),
+        esc(getFileExt(inv.filename)),
+        esc(inv.notes || ''),
+        esc(uploader),
+        esc(dateStr),
+        esc(getInvoiceFileUrl(inv._id, false))
+      ].join(';') + '\n';
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `listado_facturas_${section}_${selectedYear}_T${selectedQuarter}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    addToast(`Listado exportado (${filteredInvoices.length} facturas)`, 'success');
+  };
+
+  const handlePrintList = () => {
+    if (filteredInvoices.length === 0) {
+      addToast('No hay facturas para imprimir en este trimestre', 'warning');
+      return;
+    }
+    const win = window.open('', '_blank', 'width=900,height=700');
+    const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const rowsHtml = filteredInvoices.map((inv, idx) => {
+      const dateStr = inv.createdAt
+        ? `${new Date(inv.createdAt).toLocaleDateString('es-ES')} ${new Date(inv.createdAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`
+        : '';
+      return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${escHtml(inv.filename)}</strong></td>
+          <td>${escHtml(getFileExt(inv.filename))}</td>
+          <td>T${inv.quarter || selectedQuarter} ${inv.year || selectedYear}</td>
+          <td>${escHtml(inv.notes || '—')}</td>
+          <td>${escHtml(dateStr)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    win.document.write(`
+      <html>
+        <head>
+          <title>Listado Facturas - ${title} (T${selectedQuarter} ${selectedYear})</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 24px; color: #1e293b; }
+            h1 { margin: 0 0 4px 0; font-size: 20px; }
+            p { margin: 0 0 16px 0; color: #64748b; font-size: 13px; }
+            table { width: 100%; border-collapse: collapse; font-size: 13px; }
+            th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+            th { background: #f1f5f9; }
+          </style>
+        </head>
+        <body onload="window.print();">
+          <h1>Listado de Facturas - ${title}</h1>
+          <p>Período: ${selectedQuarter}º Trimestre ${selectedYear} | Total documentos: ${filteredInvoices.length}</p>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Documento</th>
+                <th>Formato</th>
+                <th>Período</th>
+                <th>Notas</th>
+                <th>Fecha de Subida</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </body>
+      </html>
+    `);
+    win.document.close();
+    win.focus();
   };
 
   return (
@@ -201,10 +319,27 @@ export default function Invoices({
         {/* Panel Derecho: Lista de Documentos */}
         <div className="invoices-card list-section">
           <div className="list-header">
-            <h2>Documentos del {selectedQuarter}º Trimestre {selectedYear}</h2>
-            <button className="btn btn-secondary btn-sm" onClick={fetchInvoices}>
-              <span className="mdi mdi-refresh"></span> Actualizar
-            </button>
+            <div>
+              <h2>Documentos del {selectedQuarter}º Trimestre {selectedYear} ({filteredInvoices.length})</h2>
+            </div>
+            <div className="list-actions">
+              <input
+                type="text"
+                className="invoice-search-input"
+                placeholder="Buscar documento o nota..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <button className="btn btn-secondary btn-sm" onClick={handleExportCSV} title="Exportar tabla a Excel / CSV">
+                <span className="mdi mdi-file-excel-outline"></span> Exportar Tabla
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={handlePrintList} title="Imprimir listado de facturas">
+                <span className="mdi mdi-printer-outline"></span> Imprimir
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={fetchInvoices}>
+                <span className="mdi mdi-refresh"></span> Actualizar
+              </button>
+            </div>
           </div>
 
           {loading ? (
@@ -212,30 +347,37 @@ export default function Invoices({
               <div className="spinner" />
               <p>Cargando facturas...</p>
             </div>
-          ) : invoices.length === 0 ? (
+          ) : filteredInvoices.length === 0 ? (
             <div className="empty-state">
               <span className="mdi mdi-file-outline empty-icon"></span>
-              <p>No hay facturas subidas en este trimestre.</p>
+              <p>{invoices.length === 0 ? 'No hay facturas subidas en este trimestre.' : 'No hay facturas que coincidan con la búsqueda.'}</p>
             </div>
           ) : (
             <div className="table-responsive">
               <table className="invoices-table">
                 <thead>
                   <tr>
+                    <th>#</th>
                     <th>Documento</th>
+                    <th>Período</th>
                     <th>Notas</th>
                     <th>Fecha de Subida</th>
                     <th className="text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {invoices.map(invoice => (
+                  {filteredInvoices.map((invoice, idx) => (
                     <tr key={invoice._id}>
+                      <td className="invoice-index-cell">{idx + 1}</td>
                       <td className="invoice-file-cell">
                         <span className={`mdi ${getFileIcon(invoice.filename)} file-type-icon`}></span>
                         <div className="file-info">
                           <span className="file-name" title={invoice.filename}>{invoice.filename}</span>
+                          <span className="file-meta-badge">{getFileExt(invoice.filename)}</span>
                         </div>
+                      </td>
+                      <td className="invoice-period-cell">
+                        T{invoice.quarter || selectedQuarter} {invoice.year || selectedYear}
                       </td>
                       <td>
                         <span className="invoice-notes">{invoice.notes || '—'}</span>

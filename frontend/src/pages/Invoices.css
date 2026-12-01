@@ -111,11 +111,59 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 20px;
 }
 
 .list-header h2 {
   margin-bottom: 0;
+}
+
+.list-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.invoice-search-input {
+  background: #151521;
+  border: 1px solid #2f2f3f;
+  border-radius: 6px;
+  color: #fff;
+  padding: 6px 12px;
+  font-size: 13px;
+  min-width: 200px;
+}
+
+.invoice-search-input:focus {
+  border-color: #6366f1;
+  outline: none;
+}
+
+.invoice-index-cell {
+  color: #718096;
+  font-weight: 600;
+  width: 40px;
+}
+
+.invoice-period-cell {
+  color: #a0aec0;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.file-meta-badge {
+  display: inline-block;
+  width: fit-content;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  padding: 1px 6px;
+  border-radius: 4px;
 }
 
 .empty-state {

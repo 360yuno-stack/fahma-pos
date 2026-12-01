@@ -55,8 +55,10 @@ router.get('/', async (req, res) => {
     }
 
     const invoices = await Invoice.find(filter)
+      .select('-fileData')
       .populate('uploadedBy', 'firstName lastName username')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .allowDiskUse(true);
 
     res.json({
       success: true,
@@ -97,6 +99,7 @@ router.post('/', upload.any(), async (req, res) => {
         filename: fileItem.originalname,
         filepath: `/uploads/invoices/${fileItem.filename}`,
         mimeType: fileItem.mimetype || 'application/octet-stream',
+        fileSize: fileItem.size || 0,
         fileData: base64Data,
         quarter: parseInt(quarter),
         year: parseInt(year),
@@ -105,7 +108,9 @@ router.post('/', upload.any(), async (req, res) => {
         uploadedBy: req.user ? req.user.id : null
       });
       const saved = await invoice.save();
-      savedInvoices.push(saved);
+      const savedObj = saved.toObject();
+      delete savedObj.fileData;
+      savedInvoices.push(savedObj);
     }
 
     res.status(201).json({
