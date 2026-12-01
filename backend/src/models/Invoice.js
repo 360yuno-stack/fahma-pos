@@ -1,5 +1,17 @@
 const mongoose = require('mongoose');
 
+const extractedInvoiceEntrySchema = new mongoose.Schema({
+  invoiceNumber: { type: String, default: '' },
+  invoiceDate: { type: String, default: '' },
+  supplierName: { type: String, default: '' },
+  supplierNif: { type: String, default: '' },
+  concept: { type: String, default: '' },
+  taxBase: { type: Number, default: 0 },
+  vatRate: { type: Number, default: 0 },
+  vatAmount: { type: Number, default: 0 },
+  totalAmount: { type: Number, default: 0 }
+}, { _id: true });
+
 const invoiceSchema = new mongoose.Schema({
   filename: {
     type: String,
@@ -39,6 +51,23 @@ const invoiceSchema = new mongoose.Schema({
   fileData: {
     type: String,
     default: ''
+  },
+  extractedInvoices: {
+    type: [extractedInvoiceEntrySchema],
+    default: []
+  },
+  analysisStatus: {
+    type: String,
+    enum: ['pending', 'analyzed', 'error'],
+    default: 'pending'
+  },
+  analysisError: {
+    type: String,
+    default: ''
+  },
+  analyzedAt: {
+    type: Date,
+    default: null
   },
   uploadedBy: {
     type: mongoose.Schema.Types.ObjectId,

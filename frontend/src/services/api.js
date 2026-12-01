@@ -132,6 +132,10 @@ export const invoicesAPI = {
   getAll: (params) => api.get('/invoices', { params }),
   upload: (formData) => api.post('/invoices', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
   delete: (id) => api.delete(`/invoices/${id}`),
+  getAiStatus: () => api.get('/invoices/ai-status'),
+  saveAiConfig: (data) => api.put('/invoices/ai-config', data),
+  analyze: (id) => api.post(`/invoices/${id}/analyze`),
+  updateEntries: (id, data) => api.put(`/invoices/${id}/entries`, data),
 };
 
 export default api;

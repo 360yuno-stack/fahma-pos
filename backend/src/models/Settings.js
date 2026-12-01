@@ -36,6 +36,11 @@ const settingsSchema = new mongoose.Schema({
   ticketFooterText: {
     type: String,
     default: ''
+  },
+  geminiApiKey: {
+    type: String,
+    default: '',
+    select: false
   }
 }, {
   timestamps: true
