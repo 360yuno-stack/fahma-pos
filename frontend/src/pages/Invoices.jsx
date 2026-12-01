@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { invoicesAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import './Invoices.css';
@@ -16,6 +16,7 @@ export default function Invoices({
   const [selectedQuarter, setSelectedQuarter] = useState(Math.floor((new Date().getMonth() + 3) / 3));
   const [notes, setNotes] = useState('');
   const [files, setFiles] = useState([]);
+  const fileInputRef = useRef(null);
 
   // Generar años desde 2024 hasta 2030
   const years = [2024, 2025, 2026, 2027, 2028, 2029, 2030];
@@ -41,6 +42,7 @@ export default function Invoices({
   useEffect(() => {
     setFiles([]);
     setNotes('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   }, [section]);
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export default function Invoices({
       addToast(msg, 'success');
       setFiles([]);
       setNotes('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       fetchInvoices();
     } catch (err) {
       addToast(err.response?.data?.message || 'Error al subir las facturas', 'error');
@@ -107,7 +110,7 @@ export default function Invoices({
     const ext = filename.split('.').pop().toLowerCase();
     if (ext === 'pdf') return 'mdi-file-pdf-box text-danger';
     if (['xls', 'xlsx', 'csv'].includes(ext)) return 'mdi-file-excel-box text-success';
-    if (['jpg', 'jpeg', 'png'].includes(ext)) return 'mdi-file-image-outline text-warning';
+    if (['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'].includes(ext)) return 'mdi-file-image-outline text-warning';
     return 'mdi-file-document-outline text-primary';
   };
 
@@ -152,10 +155,11 @@ export default function Invoices({
                   )}
                 </span>
                 <input 
+                  ref={fileInputRef}
                   type="file" 
                   multiple 
                   onChange={handleFileChange} 
-                  accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv" 
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,.xlsx,.xls,.csv,.doc,.docx" 
                 />
               </label>
               {files.length > 0 && (

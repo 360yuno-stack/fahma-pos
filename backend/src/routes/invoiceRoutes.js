@@ -24,7 +24,7 @@ const upload = multer({
   storage: storage,
   fileFilter: (req, file, cb) => {
     // Permitir PDFs, imágenes y excels/docs
-    const filetypes = /jpeg|jpg|png|pdf|xlsx|xls|csv|doc|docx/;
+    const filetypes = /jpeg|jpg|png|webp|heic|heif|pdf|xlsx|xls|csv|doc|docx/;
     const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
     if (extname) {
       return cb(null, true);
@@ -149,12 +149,19 @@ router.get('/:id/file', async (req, res) => {
     if (invoice.fileData) {
       const fileBuffer = Buffer.from(invoice.fileData, 'base64');
       const ext = path.extname(invoice.filename).toLowerCase();
-      let contentType = invoice.mimeType || 'application/octet-stream';
-
-      if (ext === '.pdf') contentType = 'application/pdf';
-      else if (['.jpg', '.jpeg'].includes(ext)) contentType = 'image/jpeg';
-      else if (ext === '.png') contentType = 'image/png';
-      else if (['.xls', '.xlsx'].includes(ext)) contentType = 'application/vnd.ms-excel';
+      const mimeMap = {
+        '.pdf': 'application/pdf',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.webp': 'image/webp',
+        '.heic': 'image/heic',
+        '.heif': 'image/heif',
+        '.xls': 'application/vnd.ms-excel',
+        '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        '.csv': 'text/csv',
+      };
+      const contentType = mimeMap[ext] || invoice.mimeType || 'application/octet-stream';
 
       res.setHeader('Content-Type', contentType);
       res.setHeader('Content-Disposition', `${disposition}; filename="${encodeURIComponent(invoice.filename)}"`);
